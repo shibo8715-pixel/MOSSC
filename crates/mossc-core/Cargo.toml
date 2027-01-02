@@ -1,0 +1,12 @@
+[package]
+name = "mossc-core"
+description = "MOSSC 核心数据层：无损文本/INI、modlist、plugins、插件头、实例配置、启动计划、冲突扫描（零外部依赖、无 unsafe）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "deny"

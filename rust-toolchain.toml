@@ -1,0 +1,4 @@
+# MOSSC 统一使用 stable 工具链（当前实测 1.101.0）。
+# 仅当明确需要不稳定特性时才用一次性 `cargo +nightly ...`，不要把默认工具链切到 nightly。
+[toolchain]
+channel = "stable"

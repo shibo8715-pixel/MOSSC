@@ -1,0 +1,35 @@
+[package]
+name = "mossc-ui"
+description = "MOSSC 主窗口（GPUI Kit 1.x，Material 3 + 冰蓝亚克力主题；只做状态展示与交互入口）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[build-dependencies]
+# 复用工作区锁文件中已有的 embed-resource 3.0.12（离线可用），用于嵌入 Windows 应用图标资源。
+embed-resource = "=3.0.12"
+
+[lib]
+name = "mossc_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mossc-ui"
+path = "src/main.rs"
+
+[[bin]]
+name = "prefix-manager"
+path = "src/bin/prefix_manager/main.rs"
+
+[dependencies]
+gpui-kit = { workspace = true }
+mossc-app = { workspace = true }
+
+[dev-dependencies]
+# 框架的 UI 集成测试能力（无头窗口、模拟点击/输入、无障碍状态断言）
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints.rust]
+unsafe_code = "deny"

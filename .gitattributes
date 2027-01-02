@@ -1,0 +1,19 @@
+# 仓库文本统一 UTF-8 无 BOM + LF；Windows 脚本保持可执行的 LF 换行
+* text=auto eol=lf
+*.cmd text eol=lf
+*.bat text eol=lf
+*.ps1 text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+
+# 二进制资源不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.dll binary
+*.exe binary
+*.zip binary
+*.7z binary
+*.rar binary

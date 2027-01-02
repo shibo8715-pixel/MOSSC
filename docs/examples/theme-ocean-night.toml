@@ -1,0 +1,23 @@
+# MOSSC 外部主题示例：深海夜色（format = 1）
+# 安装：设置 → 主题 → 安装主题 → 选择本文件
+# 未填写的颜色令牌沿用 base = "dark" 的内置深色主题。
+format = 1
+id = "ocean-night"
+name = "深海夜色"
+base = "dark"
+
+[colors]
+PANE = "#0B1220"
+SURFACE = "#111A2B"
+PANEL = "#111A2B"
+SURFACE_LOW = "#0E1624"
+BORDER = "#22314D"
+BORDER_SOFT = "#1B2940"
+TEXT = "#E6EEF8"
+MUTED = "#93A4BF"
+HOVER = "#16253C"
+SELECT_BG = "#17304D"
+SELECT_BAR = "#4FA3E3"
+ACCENT_COLOR = "#4FA3E3"
+ACCENT_HOVER = "#66B4EE"
+ACCENT_ACTIVE = "#3D8ACC"

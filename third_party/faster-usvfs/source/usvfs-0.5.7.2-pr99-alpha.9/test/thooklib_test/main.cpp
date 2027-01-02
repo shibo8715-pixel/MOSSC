@@ -1,0 +1,371 @@
+#include <future>
+#include <gtest/gtest.h>
+#include <hooklib.h>
+#include <iostream>
+#include <ttrampolinepool.h>
+#include <utility.h>
+#include <windows_sane.h>
+// #include <boost/thread.hpp>
+#include <boost/filesystem.hpp>
+#include <exceptionex.h>
+#include <spdlog/sinks/stdout_sinks.h>
+#include <spdlog/spdlog.h>
+#include <winapi.h>
+
+namespace fs = boost::filesystem;
+
+#include <stringutils.h>
+
+using namespace std;
+using namespace HookLib;
+
+class TempFile
+{
+public:
+  TempFile(const wchar_t* relative) : wpath(winapi::wide::getModuleFileName(nullptr))
+  {
+    size_t path_end = wpath.rfind(L'\\');
+    if (path_end != std::wstring::npos) {
+      wpath.erase(path_end + 1);
+      wpath += L"..\\temp\\";
+      wpath += relative;
+    } else
+      wpath = relative;
+    path =
+        usvfs::shared::string_cast<std::string>(wpath, usvfs::shared::CodePage::UTF8);
+  }
+
+  const char* c_str() const { return path.c_str(); }
+  const wchar_t* w_str() const { return wpath.c_str(); }
+
+private:
+  std::string path;
+  std::wstring wpath;
+};
+
+static const HANDLE MARKERHANDLE = reinterpret_cast<HANDLE>(0x1CC0FFEE);
+static const TempFile VALID_FILENAME{L"VALID_FILENAME"};
+static const TempFile INVALID_FILENAME{L"\\<>/"};
+
+#include "test_hooks.cpp"
+
+static bool stubCalled = false;
+
+void __cdecl CreateFileStub(LPVOID)
+{
+  stubCalled = true;
+}
+
+class HookingTest : public testing::Test
+{
+public:
+  void SetUp()
+  {
+    /*    typedef sinks::synchronous_sink<sinks::text_ostream_backend> text_sink;
+        boost::shared_ptr<text_sink> sink = boost::make_shared<text_sink>();
+
+        // Add a stream to write log to
+        sink->locked_backend()->add_stream(boost::make_shared<std::ofstream>("c:\\temp\\testing_out.log"));
+
+        // Register the sink in the logging core
+        logging::core::get()->add_sink(sink);
+
+        sink->set_filter(expr::attr<LogLevel>("Severity") >= LogLevel::Debug);*/
+  }
+
+  void TearDown() {}
+
+private:
+};
+
+TEST(GetProcAddressTest, ReturnsValidResults)
+{
+  HMODULE mh = GetModuleHandleA("KernelBase.dll");
+  EXPECT_NE(nullptr, mh);
+  EXPECT_EQ(GetProcAddress(mh, "CreateFileA"), MyGetProcAddress(mh, "CreateFileA"));
+}
+
+TEST_F(HookingTest, CanHook)
+{
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileW", THCreateFileW_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileW", THCreateFileW_1);
+  }
+  EXPECT_NE(INVALID_HOOK, hook);
+  RemoveHook(hook);
+}
+
+TEST_F(HookingTest, CanStub)
+{
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallStub(k32Mod, "CreateFileW", CreateFileStub);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallStub(k32Mod, "CreateFileW", CreateFileStub);
+  }
+  EXPECT_NE(INVALID_HOOK, hook);
+  RemoveHook(hook);
+}
+
+TEST_F(HookingTest, RemoveHook)
+{
+  // test that we can remove a hook
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+
+  EXPECT_NE(INVALID_HOOK, hook);
+  RemoveHook(hook);
+  HANDLE test = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  EXPECT_EQ(INVALID_HANDLE_VALUE, test);
+}
+
+TEST_F(HookingTest, CreateFileStubTest)
+{
+  stubCalled = false;
+  // test if our stub works
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallStub(k32Mod, "CreateFileA", CreateFileStub);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallStub(k32Mod, "CreateFileA", CreateFileStub);
+  }
+  EXPECT_NE(INVALID_HOOK, hook);
+  HANDLE test = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  RemoveHook(hook);
+  EXPECT_EQ(true, stubCalled);
+  EXPECT_EQ(INVALID_HANDLE_VALUE, test);
+}
+
+TEST_F(HookingTest, CreateFileHook)
+{
+  // test if our hook works
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+  HANDLE test = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  RemoveHook(hook);
+  EXPECT_EQ(MARKERHANDLE, test);
+}
+
+TEST_F(HookingTest, CreateFileWHook)
+{
+  // test if our hook works
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileW", THCreateFileW_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileW", THCreateFileW_1);
+  }
+  HANDLE test = CreateFileW(INVALID_FILENAME.w_str(), 0x42, 0x43,
+                            (LPSECURITY_ATTRIBUTES)0x44, 0x45, 0x46, (HANDLE)0x47);
+  RemoveHook(hook);
+  EXPECT_EQ(MARKERHANDLE, test);
+}
+
+TEST_F(HookingTest, CreateFileHookRecursion)
+{
+  // test that the trampoline works, so we can call the original function from
+  // within the hook
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+  HANDLE test = CreateFileA(VALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  RemoveHook(hook);
+  EXPECT_NE(MARKERHANDLE, test);
+}
+
+TEST_F(HookingTest, Threading)
+{
+  // test that multiple threads can concurrently call a hooked function without
+  // incorrect results.
+  // TODO: this test doesn't reliably find thread-unsafeties
+  // NOTE: the hooklib currently does not claim that hook installation or removal
+  //   is thread-safe, only the hooked functions shouldn't become less thread-safe by
+  //   being hooked!
+
+  static const int NUM_THREADS = 100;
+  static const int NUM_TRIES   = 1000;
+
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+  std::thread threads[NUM_THREADS];
+  for (int i = 0; i < NUM_THREADS; ++i) {
+    threads[i] = std::thread([i] {
+      for (int count = 0; count < NUM_TRIES; ++count) {
+        HANDLE test = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                                  OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        EXPECT_EQ(MARKERHANDLE, test);
+      }
+    });
+  }
+
+  for (int i = 0; i < NUM_THREADS; ++i) {
+    threads[i].join();
+  }
+
+  RemoveHook(hook);
+}
+
+// returns an NTSTATUS, which windows.h does not declare
+using NtCloseFunction = LONG(WINAPI*)(HANDLE);
+
+// the export, which the hook patches: calling it from the hook reaches the original
+// function through the barrier
+static NtCloseFunction exportedNtClose = nullptr;
+
+LONG WINAPI THNtClose(HANDLE handle)
+{
+  return exportedNtClose(handle);
+}
+
+TEST_F(HookingTest, ExitedThreadsLeaveNoHandles)
+{
+  // each thread enters the barrier and exits while NtClose is hooked, as usvfs hooks
+  // it, so that whatever the barrier keeps for the thread is released through a hook
+  static const int NUM_THREADS = 200;
+
+  HMODULE ntdllMod = GetModuleHandleA("ntdll.dll");
+  exportedNtClose =
+      reinterpret_cast<NtCloseFunction>(GetProcAddress(ntdllMod, "NtClose"));
+  HOOKHANDLE closeHook = InstallHook(ntdllMod, "NtClose", THNtClose);
+  ASSERT_NE(INVALID_HOOK, closeHook);
+  HMODULE k32Mod      = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE fileHook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (fileHook == INVALID_HOOK) {
+    k32Mod   = GetModuleHandleA("kernelbase.dll");
+    fileHook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+
+  DWORD handlesBefore = 0;
+  GetProcessHandleCount(GetCurrentProcess(), &handlesBefore);
+  for (int i = 0; i < NUM_THREADS; ++i) {
+    std::thread([] {
+      CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr, OPEN_ALWAYS,
+                  FILE_ATTRIBUTE_NORMAL, nullptr);
+      // as usvfs does on DLL_THREAD_DETACH
+      TrampolinePool::releaseThreadState();
+    }).join();
+  }
+  DWORD handlesAfter = 0;
+  GetProcessHandleCount(GetCurrentProcess(), &handlesAfter);
+
+  RemoveHook(fileHook);
+  RemoveHook(closeHook);
+  EXPECT_LT(handlesAfter, handlesBefore + NUM_THREADS / 2);
+}
+
+TEST_F(HookingTest, ReleasedThreadCallsOriginalFunction)
+{
+  // once a thread released its barrier state, its hooks run the original function
+  // rather than make the state again
+  HMODULE k32Mod  = GetModuleHandleA("kernel32.dll");
+  HOOKHANDLE hook = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  if (hook == INVALID_HOOK) {
+    k32Mod = GetModuleHandleA("kernelbase.dll");
+    hook   = InstallHook(k32Mod, "CreateFileA", THCreateFileA_1);
+  }
+
+  HANDLE beforeRelease = INVALID_HANDLE_VALUE;
+  HANDLE afterRelease  = MARKERHANDLE;
+  std::thread([&] {
+    beforeRelease = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                                OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    TrampolinePool::releaseThreadState();
+    afterRelease = CreateFileA(INVALID_FILENAME.c_str(), GENERIC_READ, 0, nullptr,
+                               OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  }).join();
+
+  RemoveHook(hook);
+  EXPECT_EQ(MARKERHANDLE, beforeRelease);
+  EXPECT_EQ(INVALID_HANDLE_VALUE, afterRelease);
+}
+
+TEST_F(HookingTest, CannotWaitForCallbacksFromInsideOne)
+{
+  auto& pool = TrampolinePool::instance();
+  int runningHook;
+  ASSERT_NE(nullptr, pool.barrier(&runningHook));
+  EXPECT_FALSE(TrampolinePool::canBlockAndWait());
+  pool.release(&runningHook);
+  EXPECT_TRUE(TrampolinePool::canBlockAndWait());
+}
+
+TEST_F(HookingTest, CannotWaitForCallbacksUnderLoaderLock)
+{
+  using LdrLockLoaderLockFn   = LONG(NTAPI*)(ULONG, ULONG*, void**);
+  using LdrUnlockLoaderLockFn = LONG(NTAPI*)(ULONG, void*);
+  HMODULE ntdll               = GetModuleHandleW(L"ntdll.dll");
+  const auto lockLoaderLock =
+      reinterpret_cast<LdrLockLoaderLockFn>(GetProcAddress(ntdll, "LdrLockLoaderLock"));
+  const auto unlockLoaderLock = reinterpret_cast<LdrUnlockLoaderLockFn>(
+      GetProcAddress(ntdll, "LdrUnlockLoaderLock"));
+  ASSERT_NE(nullptr, lockLoaderLock);
+  ASSERT_NE(nullptr, unlockLoaderLock);
+
+  ULONG disposition = 0;
+  void* cookie      = nullptr;
+  ASSERT_EQ(0, lockLoaderLock(0, &disposition, &cookie));
+  const bool canWaitUnderLock = TrampolinePool::canBlockAndWait();
+  ASSERT_EQ(0, unlockLoaderLock(0, cookie));
+
+  EXPECT_FALSE(canWaitUnderLock);
+  EXPECT_TRUE(TrampolinePool::canBlockAndWait());
+}
+
+TEST_F(HookingTest, DisconnectWaitsForAdmittedCallbacks)
+{
+  auto& pool = TrampolinePool::instance();
+  int runningHook;
+  int nextHook;
+  ASSERT_NE(nullptr, pool.barrier(&runningHook));
+
+  auto disconnect = std::async(std::launch::async, [&pool] {
+    pool.blockAndWait();
+  });
+  // The other thread closes admission at an unknown moment, so retry until a callback
+  // is refused, releasing each one admitted before that.
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  bool blocked        = false;
+  do {
+    blocked = pool.barrier(&nextHook) == nullptr;
+    if (!blocked) {
+      pool.release(&nextHook);
+      std::this_thread::yield();
+    }
+  } while (!blocked && std::chrono::steady_clock::now() < deadline);
+
+  EXPECT_TRUE(blocked);
+  EXPECT_EQ(disconnect.wait_for(std::chrono::seconds(0)), std::future_status::timeout);
+  pool.release(&runningHook);
+  disconnect.get();
+  pool.setBlock(false);
+}
+
+int main(int argc, char** argv)
+{
+  auto logger = spdlog::stdout_logger_mt("usvfs");
+  logger->set_level(spdlog::level::warn);
+  TrampolinePool::initialize();
+  testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

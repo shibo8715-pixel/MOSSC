@@ -1,0 +1,10 @@
+format = 1
+id = "rust-example"
+name = "Rust 示例插件"
+version = "1.0.0"
+author = "Your Name"
+description = "展示原生 exe 工具插件的最小示例"
+button = "Rust 示例"
+runtime = "native"
+entry = "tool.exe"
+args = []

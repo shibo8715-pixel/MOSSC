@@ -1,0 +1,10 @@
+format = 1
+id = "prefix-manager"
+name = "Mod 前缀管理器"
+version = "2.1.0"
+author = "兴趣使然的普通人"
+description = "按类别给模组批量加/改前缀与序号，支持整块移动、定点插入、检查修复、预览确认与撤销。"
+button = "前缀管理"
+runtime = "native"
+entry = "prefix-manager.exe"
+args = []

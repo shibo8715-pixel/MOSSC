@@ -1,0 +1,19 @@
+[package]
+name = "mossc-cli"
+description = "MOSSC 诊断 CLI：inspect / launch-plan / probe / state（只读或无害探测）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mossc-cli"
+path = "src/main.rs"
+
+[dependencies]
+mossc-core = { workspace = true }
+mossc-vfs = { workspace = true }
+mossc-app = { workspace = true }
+
+[lints.rust]
+unsafe_code = "deny"

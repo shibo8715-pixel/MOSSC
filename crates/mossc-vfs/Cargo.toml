@@ -1,0 +1,12 @@
+[package]
+name = "mossc-vfs"
+description = "MOSSC VFS 层：Parallel USVFS 动态加载、VfsWorker、日志排空、x64 USVFS 补丁预引导（工程内唯一允许 unsafe 的 crate）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "allow"

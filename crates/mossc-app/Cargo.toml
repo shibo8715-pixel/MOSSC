@@ -1,0 +1,24 @@
+[package]
+name = "mossc-app"
+description = "MOSSC 应用服务层：AppService、命令/事件、后台任务队列、增量索引、双阶段状态机（不依赖 UI 框架）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mossc-core = { workspace = true }
+mossc-vfs = { workspace = true }
+# 原生 7z 解压与多线程 LZMA/LZMA2 解码（Apache-2.0）；关闭默认特性，仅启用解压所需核心，
+# 避免引入 AWS-LC / 压缩编码等无关依赖。7z 解压不保留系统 bsdtar 回退，不支持的方法直接报错。
+sevenz-turbo = { version = "0.31.10", default-features = false }
+# ZIP 原生并行解压：stored / deflate（纯 Rust miniz_oxide 后端）与 CRC-32 校验。
+flate2 = "1.1"
+crc32fast = "1.5"
+
+[dev-dependencies]
+# 仅测试构建启用 7z 写入能力，用于生成真实 7z 夹具验证原生解压；不进入发布二进制。
+sevenz-turbo = { version = "0.31.10", default-features = false, features = ["compress"] }
+
+[lints.rust]
+unsafe_code = "deny"

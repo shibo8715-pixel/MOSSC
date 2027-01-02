@@ -1,0 +1,10 @@
+format = 1
+id = "py-example"
+name = "Python 示例插件"
+version = "1.0.0"
+author = "Your Name"
+description = "展示 Python 工具插件的最小示例"
+button = "打开数据目录"
+runtime = "python"
+entry = "main.py"
+args = []

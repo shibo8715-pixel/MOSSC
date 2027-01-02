@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/mossc-core",
+    "crates/mossc-vfs",
+    "crates/mossc-app",
+    "crates/mossc-cli",
+    "crates/mossc-ui",
+    "crates/mossc-installer",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+# UI 框架：GPUI Kit 1.1.0（Apache-2.0，基于 GPUI 0.3.0）。
+gpui-kit = "1"
+
+# 工程内部 crate（依赖方向：ui -> app -> { core, vfs }；cli -> core / vfs / app）
+mossc-core = { path = "crates/mossc-core" }
+mossc-vfs = { path = "crates/mossc-vfs" }
+mossc-app = { path = "crates/mossc-app" }
+
+# 开发提速 / 减少 target 中间产物：
+# dev 与 test 不生成调试信息（默认会产出数百 MB 的 PDB），链接更快、磁盘占用大幅下降；
+# 需要断点调试时可临时追加 `--config profile.dev.debug=2`。
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+# Release 性能与体积：薄 LTO + 单代码生成单元提升运行时内联/去虚拟化效率，
+# 保留 unwind 以支持界面层 panic 兜底（catch_unwind → 安全模式），剥离符号减小分发体积。
+[profile.release]
+opt-level = 3
+debug = 0
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
